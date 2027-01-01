@@ -1,12 +1,244 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>EarnHub Wallet</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>EarnHub Wallet</title>
+<style>
+:root{--bg:#0b0f1a;--card:#151b2b;--card2:#1c2438;--acc:#4f8cff;--acc2:#22c55e;--txt:#e8edf7;--mut:#8b96ad;--red:#ef4444}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,sans-serif}
+body{background:radial-gradient(1200px 600px at 20% -10%,#1a2542 0%,var(--bg) 55%);color:var(--txt);min-height:100vh;display:flex;justify-content:center;padding:24px 14px}
+.app{width:100%;max-width:430px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:20px}
+.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--acc),#7c3aed);display:flex;align-items:center;justify-content:center;font-size:22px}
+h1{font-size:20px}
+.tag{font-size:11px;color:var(--mut)}
+.card{background:var(--card);border:1px solid #232c44;border-radius:16px;padding:20px;margin-bottom:14px}
+h2{font-size:16px;margin-bottom:12px}
+input,textarea,select{width:100%;background:var(--card2);border:1px solid #2a3550;color:var(--txt);border-radius:10px;padding:12px;font-size:14px;margin-bottom:10px;outline:none}
+input:focus,textarea:focus{border-color:var(--acc)}
+textarea{resize:vertical;min-height:80px}
+button{width:100%;padding:13px;border:none;border-radius:10px;background:var(--acc);color:#fff;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:8px}
+button:hover{filter:brightness(1.1)}
+button.ghost{background:var(--card2);color:var(--mut)}
+button.green{background:var(--acc2)}
+button.red{background:var(--red)}
+.hidden{display:none}
+.words{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.words div{background:var(--card2);border-radius:8px;padding:8px 4px;font-size:12px;text-align:center;font-family:monospace}
+.addr{background:var(--card2);border-radius:10px;padding:12px;font-family:monospace;font-size:12px;word-break:break-all;color:var(--acc);cursor:pointer}
+.balance{text-align:center;margin:14px 0}
+.balance .amt{font-size:34px;font-weight:700}
+.balance .usd{color:var(--mut);font-size:13px;margin-top:4px}
+.badge{display:inline-block;background:rgba(34,197,94,.15);color:var(--acc2);font-size:11px;padding:3px 10px;border-radius:20px;margin-bottom:8px}
+.warn{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);color:#fca5a5;font-size:12px;border-radius:10px;padding:10px;margin-bottom:12px}
+.muted{color:var(--mut);font-size:12px;line-height:1.5}
+.ok{color:var(--acc2);font-size:13px;margin-top:6px}
+.err{color:var(--red);font-size:13px;margin-top:6px}
+a{color:var(--acc);font-size:12px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{margin:0;padding:10px;font-size:13px;background:var(--card2);color:var(--mut)}
+.tabs button.on{background:var(--acc);color:#fff}
+footer{text-align:center;color:var(--mut);font-size:11px;margin-top:20px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">💰</div>
+    <div><h1>EarnHub Wallet</h1><div class="tag">You own your keys. Always.</div></div>
+  </header>
+
+  <!-- LOCKED / START -->
+  <div id="startScreen" class="card">
+    <div class="tabs">
+      <button id="tabCreate" class="on" onclick="showTab('create')">Create</button>
+      <button id="tabImport" onclick="showTab('import')">Import</button>
+      <button id="tabUnlock" onclick="showTab('unlock')">Unlock</button>
+    </div>
+
+    <div id="paneCreate">
+      <div class="warn">⚠️ Your 12 words are the ONLY way to recover this wallet. Write them on paper. Never share them.</div>
+      <input id="newPass" type="password" placeholder="Create a password to encrypt your wallet"/>
+      <input id="newPass2" type="password" placeholder="Repeat password"/>
+      <button class="green" onclick="createWallet()">Create Wallet</button>
+      <div id="wordsOut" class="hidden">
+        <h2>Your 12 words — write them down NOW</h2>
+        <div id="wordsGrid" class="words"></div>
+        <button onclick="finishCreate()">I've written them down — Continue</button>
+      </div>
+      <div id="createMsg"></div>
+    </div>
+
+    <div id="paneImport" class="hidden">
+      <textarea id="importPhrase" placeholder="Paste your 12-word phrase or private key"></textarea>
+      <input id="importPass" type="password" placeholder="Create a password to encrypt it"/>
+      <button onclick="importWallet()">Import Wallet</button>
+      <div id="importMsg"></div>
+    </div>
+
+    <div id="paneUnlock" class="hidden">
+      <div class="muted">A wallet is saved in this browser. Enter your password to unlock.</div>
+      <input id="unlockPass" type="password" placeholder="Password" style="margin-top:10px"/>
+      <button onclick="unlockWallet()">Unlock</button>
+      <button class="red" onclick="wipeWallet()">Delete saved wallet</button>
+      <div id="unlockMsg"></div>
+    </div>
+  </div>
+
+  <!-- WALLET -->
+  <div id="walletScreen" class="hidden">
+    <div class="card">
+      <span class="badge">● Testnet</span>
+      <select id="chain" onchange="refresh()">
+        <option value="sepolia">Ethereum Sepolia (ETH)</option>
+        <option value="amoy">Polygon Amoy (POL)</option>
+      </select>
+      <div class="balance"><div class="amt" id="balAmt">0.0</div><div class="usd" id="balUsd">…</div></div>
+      <div class="addr" id="addr" onclick="copyAddr()">…</div>
+      <div class="muted" style="margin-top:6px">Tap address to copy</div>
+      <button class="ghost" style="margin-top:10px" onclick="copyPhrase()">Reveal / copy seed phrase</button>
+      <button class="red" onclick="lockWallet()">Lock wallet</button>
+    </div>
+
+    <div class="card">
+      <h2>Send</h2>
+      <input id="sendTo" placeholder="Recipient address (0x…)"/>
+      <input id="sendAmt" placeholder="Amount"/>
+      <button onclick="sendTx()">Send Transaction</button>
+      <div id="sendMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Test funds</h2>
+      <div class="muted">Get free testnet coins (faucets):</div>
+      <p><a href="https://sepoliafaucet.com" target="_blank">sepoliafaucet.com</a> — ETH on Sepolia</p>
+      <p><a href="https://faucet.polygon.technology" target="_blank">faucet.polygon.technology</a> — POL on Amoy</p>
+    </div>
+  </div>
+
+  <footer>EarnHub Wallet v1 · runs 100% in your browser · keys never leave this device</footer>
+</div>
+
+<script type="module">
+import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
+
+const CHAINS = {
+  sepolia: { rpc:"https://ethereum-sepolia-rpc.publicnode.com", sym:"ETH", exp:"https://sepolia.etherscan.io" },
+  amoy:    { rpc:"https://polygon-amoy-bor-rpc.publicnode.com", sym:"POL", exp:"https://amoy.polygonscan.com" }
+};
+let wallet = null;
+const $ = id => document.getElementById(id);
+
+function showTab(t){
+  ["create","import","unlock"].forEach(x=>{
+    $("pane"+x[0].toUpperCase()+x.slice(1)).classList.toggle("hidden", x!==t);
+    $("tab"+x[0].toUpperCase()+x.slice(1)).classList.toggle("on", x===t);
+  });
+}
+
+async function createWallet(){
+  const p1=$("newPass").value, p2=$("newPass2").value;
+  if(p1.length<6) return msg("createMsg","Password must be at least 6 characters.",true);
+  if(p1!==p2) return msg("createMsg","Passwords do not match.",true);
+  const w = ethers.Wallet.createRandom();
+  const json = await w.encrypt(p1);
+  localStorage.setItem("earnhub_keystore", json);
+  $("wordsGrid").innerHTML = w.mnemonic.phrase.split(" ").map((wd,i)=>`<div>${i+1}. ${wd}</div>`).join("");
+  $("wordsOut").classList.remove("hidden");
+  $("createMsg").innerHTML="";
+}
+function finishCreate(){ $("startScreen").classList.add("hidden"); openWallet(); }
+
+async function importWallet(){
+  const raw=$("importPhrase").value.trim(), pass=$("importPass").value;
+  if(!raw) return msg("importMsg","Paste your phrase or key.",true);
+  if(pass.length<6) return msg("importMsg","Password must be at least 6 characters.",true);
+  try{
+    let w;
+    if(raw.split(/\s+/).length>=12 && !raw.startsWith("0x")){
+      w = ethers.HDNodeWallet.fromPhrase(raw);
+    } else {
+      w = new ethers.Wallet(raw);
+    }
+    const json = await w.encrypt(pass);
+    localStorage.setItem("earnhub_keystore", json);
+    $("startScreen").classList.add("hidden"); openWallet();
+  }catch(e){ msg("importMsg","Invalid phrase or private key.",true); }
+}
+
+async function unlockWallet(){
+  const json = localStorage.getItem("earnhub_keystore");
+  if(!json) return msg("unlockMsg","No saved wallet found in this browser.",true);
+  try{
+    await ethers.Wallet.fromEncryptedJson(json, $("unlockPass").value);
+    $("startScreen").classList.add("hidden"); openWallet();
+  }catch(e){ msg("unlockMsg","Wrong password.",true); }
+}
+
+function wipeWallet(){
+  if(confirm("Delete the saved wallet? Make sure your 12 words are backed up first!")){
+    localStorage.removeItem("earnhub_keystore");
+    location.reload();
+  }
+}
+
+async function openWallet(){
+  const json = localStorage.getItem("earnhub_keystore");
+  const pass = prompt("Enter your password to open the wallet:");
+  if(pass===null) return;
+  try{
+    wallet = await ethers.Wallet.fromEncryptedJson(json, pass);
+    $("startScreen").classList.add("hidden");
+    $("walletScreen").classList.remove("hidden");
+    $("addr").textContent = wallet.address;
+    refresh();
+  }catch(e){ alert("Wrong password."); }
+}
+
+function lockWallet(){ wallet=null; location.reload(); }
+
+async function refresh(){
+  if(!wallet) return;
+  const c = CHAINS[$("chain").value];
+  const provider = new ethers.JsonRpcProvider(c.rpc);
+  const bal = await provider.getBalance(wallet.address);
+  $("balAmt").textContent = ethers.formatEther(bal) + " " + c.sym;
+  $("balUsd").textContent = c.exp.replace("https://","").split(".")[0] + " testnet · no real value";
+}
+
+async function sendTx(){
+  if(!wallet) return;
+  const to=$("sendTo").value.trim(), amt=$("sendAmt").value.trim();
+  if(!ethers.isAddress(to)) return msg("sendMsg","Invalid recipient address.",true);
+  if(!amt || isNaN(amt) || Number(amt)<=0) return msg("sendMsg","Enter a valid amount.",true);
+  msg("sendMsg","Sending…",false);
+  try{
+    const c = CHAINS[$("chain").value];
+    const provider = new ethers.JsonRpcProvider(c.rpc);
+    const w = wallet.connect(provider);
+    const tx = await w.sendTransaction({ to, value: ethers.parseEther(amt) });
+    msg("sendMsg",`Sent! Tx: ${tx.hash}`,false);
+    await tx.wait();
+    msg("sendMsg",`✅ Confirmed! View: ${c.exp}/tx/${tx.hash}`,false);
+    refresh();
+  }catch(e){ msg("sendMsg","Failed: "+(e.shortMessage||e.message),true); }
+}
+
+function copyAddr(){ navigator.clipboard.writeText($("addr").textContent); alert("Address copied!"); }
+function copyPhrase(){
+  const p = prompt("Enter your password to reveal your seed phrase:");
+  if(p===null) return;
+  ethers.Wallet.fromEncryptedJson(localStorage.getItem("earnhub_keystore"), p)
+    .then(w=>{ alert("Your 12 words (write them down!):\n\n"+w.mnemonic.phrase); navigator.clipboard.writeText(w.mnemonic.phrase).catch(()=>{}); })
+    .catch(()=>alert("Wrong password."));
+}
+
+function msg(id, text, isErr){
+  $(id).innerHTML = `<div class="${isErr?'err':'ok'}">${text}</div>`;
+}
+
+if(localStorage.getItem("earnhub_keystore")) showTab("unlock");
+</script>
+</body>
 </html>
